@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens as RGB triples (not hex) so Tailwind's opacity modifiers
+ * (e.g. bg-rust/30) work: colors are wired up in tailwind.config.js as
+ * rgb(var(--color-x) / <alpha-value>).
+ *
+ * Dark mode isn't a naive invert — accents are re-lightened for contrast
+ * against the dark surface, and "raised" surfaces get *lighter* than the
+ * base background (elevation-by-lightness), matching how the light theme
+ * already treats paper-raised as lighter than paper.
+ */
+:root {
+  color-scheme: light;
+
+  --color-ink: 28 36 48;
+  --color-paper: 239 239 234;
+  --color-paper-raised: 248 248 244;
+
+  --color-slate: 86 97 108;
+  --color-slate-light: 137 147 160;
+  --color-slate-faint: 216 219 213;
+
+  --color-case: 44 90 134;
+  --color-case-light: 234 240 246;
+
+  --color-rust: 166 64 46;
+  --color-rust-light: 245 230 226;
+
+  --color-teal: 46 107 94;
+  --color-teal-light: 228 239 235;
+
+  --color-amber: 150 102 28;
+  --color-amber-light: 245 235 218;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-ink: 237 238 234;
+  --color-paper: 17 20 26;
+  --color-paper-raised: 26 31 40;
+
+  --color-slate: 156 165 176;
+  --color-slate-light: 108 117 129;
+  --color-slate-faint: 42 49 59;
+
+  --color-case: 116 172 219;
+  --color-case-light: 22 40 58;
+
+  --color-rust: 227 141 117;
+  --color-rust-light: 51 32 28;
+
+  --color-teal: 115 194 170;
+  --color-teal-light: 21 47 41;
+
+  --color-amber: 226 175 96;
+  --color-amber-light: 51 37 16;
+}
+
+@layer base {
+  * {
+    @apply border-slate-faint;
+  }
+
+  html {
+    @apply bg-paper;
+  }
+
+  body {
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::selection {
+    background-color: rgb(var(--color-case) / 0.25);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-case));
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--color-slate-faint));
+    border-radius: 999px;
+    border: 2px solid rgb(var(--color-paper));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
