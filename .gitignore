@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 dist/
 build/
+.venv/
+__pycache__/
+.tsbuild-node/
+*.tsbuildinfo

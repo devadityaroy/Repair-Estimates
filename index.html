@@ -1,32 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ClaimSight — Claims Triage Console</title>
-    <meta name="description" content="Multimodal property-damage claims triage: cross-check photos, forms, and repair estimates." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Roboto+Slab:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <script>
-      // Applied before React mounts to avoid a flash of the wrong theme.
-      (function () {
-        try {
-          var stored = localStorage.getItem('claimsight-theme')
-          var theme = stored === 'light' || stored === 'dark'
-            ? stored
-            : window.matchMedia('(prefers-color-scheme: dark)').matches
-              ? 'dark'
-              : 'light'
-          if (theme === 'dark') document.documentElement.classList.add('dark')
-        } catch (e) {}
-      })()
-    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#edf1f7" />
+    <link rel="icon" href="/mark.svg" />
+    <title>ClaimSight · Damage assessment</title>
   </head>
-  <body class="bg-paper text-ink font-body antialiased transition-colors duration-200">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,128 +1,64 @@
-# ClaimSight — Claims Triage Console
+# ClaimSight
 
-A multimodal property-damage claims triage UI: upload damage photos, a claim
-form, and a repair estimate, and get back a grounded, citation-backed
-inconsistency report — the way a human adjuster would cross-check them.
+ClaimSight is an on-device property and vehicle damage triage workspace. Start with a description, a damage photo, a claim form or a repair estimate. Add more evidence to compare the scope, quantities, prices and identifying details across sources. Each finding links to the text, original page or photo that prompted it.
 
-This repo is the **frontend console**. It ships with a fully functional
-mock pipeline (`src/services/mockTriageService.ts`) that simulates the async
-multimodal backend described in the project brief (object detection, depth
-estimation, Document QA, Table QA, VQA, and a grounded synthesis +
-verification pass), so the whole UI is demoable with zero backend setup.
+**Try it with text alone.** Enter “A 5 × 4 ft living room window shattered.” The clear glass example uses 20 square feet at ₹50–₹70 per square foot, giving ₹1,000–₹1,400 for material alone. Change the area and check the calculation. A photo without measurements gets a clearly labelled example quantity that you can edit.
 
-## Quick start
+## Run on macOS
 
-```bash
-npm install
+The tested setup uses Apple silicon, Node 26, Python 3.12, Tesseract with English data, and Ollama. Install any missing prerequisites and run these commands from the repository root.
+
+```sh
+brew install node python@3.12 tesseract ollama
+npm ci
+npm run setup
 npm run dev
 ```
 
-Open the printed local URL (default `http://localhost:5173`). Then either:
+Open [ClaimSight](http://127.0.0.1:5173/) or the loopback URL printed by Vite. Setup creates a Python virtual environment and downloads the approximately 1.9 GB Qwen3-VL 2B Instruct model. The first photo request starts local Ollama on port 11439 when needed. Model loading can take time. The app works offline after setup. Text and document checks do not require a running model.
 
-- Fill in the claim details and drop in a few photos + two PDFs, or
-- Toggle **Demo Mode** (top-right of the intake card) to pre-fill the claim
-  fields, then attach any sample photos/PDFs you have on hand and click
-  **Run triage analysis**.
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Exercise document extraction, OCR, arithmetic, evidence matching, pricing and failure handling |
+| `npm run lint` | Type-check the client and local service |
+| `npm run build` | Type-check and create the web bundle |
+| `npm run preview` | Serve the built UI with its local analysis endpoint |
 
-Try renaming a PDF to include the word `corrupt` (e.g. `estimate-corrupt.pdf`)
-before uploading it — that deliberately trips the parsing-failure path so you
-can see the error toast and the failed-stage UI.
+This is a single-user, loopback application. The static bundle alone cannot process claims. Keep the project, Python environment and local service together. Do not expose the Vite servers as a public insurance service.
 
-Use the sun/moon button in the header to switch between light and dark
-theme. The choice is remembered (`localStorage`) and otherwise follows your
-OS setting on first visit.
+## Assess a claim
 
-## Theming
+1. Describe the damage or attach evidence. Up to ten JPG, PNG or WebP photos are supported. Each document slot accepts an unlocked PDF or an image. Files are limited to 15 MB each, 60 MB per submission, 30 pages per PDF and 40 megapixels per photo.
+2. Choose **Run assessment**. The report separates the submitted total, independent reference ranges, evidence gaps and discrepancies. Select a citation to inspect its source. Page citations highlight the extracted line. Photo citations open the original image. Small numbers following the source label identify entries in the evidence list.
+3. Choose **Refine** to carry the original evidence into a new assessment. Add a measurement or a quote, or correct the description, and rerun. Earlier reports remain in History for the session.
+4. **Save locally** stores the report, original files and current scenario quantities in IndexedDB for this browser profile and origin. Unsaved assessments disappear on refresh. Delete saved assessments in History. Anyone with access to the profile may be able to read them. Export JSON for structured data, CSV for checks, or print the report to PDF. Downloaded copies are independent of History.
 
-Every color in the UI is a semantic token (`ink`, `paper`, `paper-raised`,
-`slate`, `case`, `rust`, `teal`, `amber`) backed by a CSS custom property in
-`src/index.css`, with one value set under `:root` (light) and another under
-`.dark` (dark). `tailwind.config.js` wires each token to
-`rgb(var(--color-x) / <alpha-value>)`, so ordinary utility classes like
-`bg-paper` or `text-ink/70` automatically repaint for both themes — no
-`dark:` variants scattered through components. `ThemeContext` just toggles
-a `dark` class on `<html>`; a small inline script in `index.html` applies
-the stored/system preference before React mounts, to avoid a flash of the
-wrong theme.
+**Load sample** attaches fictional records and an AI-generated broken-window image. The sample uses the ordinary analysis path. Its form claims ₹1,320 and excludes roof damage. The estimate bills ₹8,000 for roof work and states ₹10,320, although the rows sum to ₹9,320. The expected review catches the scope conflict, the ₹1,000 arithmetic difference and the ₹9,000 difference between the claimed and quoted totals.
 
-To add a new color, add both a `:root` and `.dark` value in `index.css` and
-map it in `tailwind.config.js` the same way — every component that uses it
-will theme correctly automatically.
+## What runs locally
 
-One deliberate exception: the fullscreen photo lightbox always uses a fixed
-dark scrim (`black`/`white`), not the `ink`/`paper` tokens — a photo viewer
-should stay dark regardless of app theme, the same convention any photo app
-follows.
+- [Local endpoint](vite.config.ts) accepts same-origin submissions and streams progress from a separate Python process. The app processes one review at a time and does not write uploaded files to a server-side claim database.
+- [Evidence extraction](engine/evidence.py) reconstructs rows and page positions using PyMuPDF. Scans and form widgets use local Tesseract OCR. Pillow normalises orientation, checks the decoded image and creates a reduced, metadata-free model input. The vision model sees each distinct photo independently without the claim narrative, estimate or filenames.
+- [Checks](engine/checks.py) compare labelled fields, dates, explicit exclusions, recurring rows, amounts and component mentions. Monetary arithmetic uses integer minor units. A missing visual match prompts review. It cannot establish that damage is absent.
+- [Pricing](engine/pricing.py) maps supported scopes to published rates. It reads explicit measurements such as “20 sq ft” or “5 x 4 ft”. Unknown or conflicting quantities use editable examples. No area, depth, severity or repair cost is measured from pixels. Unmarked quote amounts are assumed to be INR with a warning. Foreign currencies are not converted.
+- [Review orchestration](engine/review.py) checks citation references before returning the report. No score depends on names, IDs, filenames or random scenarios.
 
-## Scripts
+## INR reference rates
 
-| Command           | Purpose                                      |
-| ------------------ | --------------------------------------------- |
-| `npm run dev`      | Start the Vite dev server with HMR            |
-| `npm run build`    | Type-check (`tsc -b`) and build for production |
-| `npm run preview`  | Preview the production build locally          |
-| `npm run lint`     | Type-check only, no build output              |
+These are snapshots checked on 19 December 2026. Each rate has a source and a scope in the app. They are illustrative Indian benchmarks. They do not include all charges, reflect every locality or update automatically.
 
-## Project structure
+| Reference scope | Source |
+| --- | --- |
+| Clear window glass, 4–6 mm | [GlassQuick](https://glassquick.in/glass/clear-glass/5mm-clear-glass) |
+| Interior emulsion painting | [Asian Paints](https://www.asianpaints.com/resources/tools/paint-quotation-tool.html) |
+| Vitrified tile material | [Livspace](https://www.livspace.com/in/magazine/materials101-types-of-tiles) |
+| Waterproofing | [NoBroker](https://www.nobroker.in/painting-services/asian-paints-painting-cost-calculator) |
+| Dent repair per panel, Mumbai | [GoMechanic](https://gomechanic.in/mumbai/car-dent-paint) |
+| Accessible plumbing leak labour | [NoBroker community](https://www.nobroker.in/forum/how-much-do-plumbers-charge-per-hour/) |
+| Hatchback windscreen and door glass, New Delhi | [CarVaidya](https://www.carvaidya.com/car-buy-windshield-glass-replacement%2Bin-new-delhi) |
 
-```
-src/
-  types/claim.ts            Shared domain types (the "API contract")
-  context/
-    ClaimsContext.tsx        Claim history + active claim state (useReducer)
-    ToastContext.tsx          Toast notification state
-    ThemeContext.tsx           Light/dark theme state, persisted + system-aware
-  services/
-    mockTriageService.ts       Mock async pipeline — swap for a real API client
-    pdfReportGenerator.ts       Client-side PDF report generation (jsPDF)
-    exportService.ts            CSV / JSON export
-  hooks/
-    useClaimProcessing.ts       Orchestrates a triage run; routes errors to toasts
-    useKeyboardShortcuts.ts     Ctrl/Cmd+U (focus uploader), Ctrl/Cmd+S (run)
-  components/
-    ErrorBoundary.tsx           App-wide render-error fallback
-    Toast/                      Toast + ToastContainer
-    common/                     Dropzone, ProgressBar, StatusBadge,
-                                 SeverityBadge, EvidenceTag, ThemeToggle
-                                 (shared primitives)
-    TriageDashboard/            Page shell, intake form, Demo Mode, stage tracker
-    TriageResults/               Confidence score, inconsistency list, photo
-                                 lightbox, PDF viewer, analysis log, export/PDF
-    ClaimsHistory/               Session claim history sidebar
-  data/demoTemplates.ts          Demo Mode sample claim values
-  utils/                         id, formatters, file validation
-```
+## Limits and verification
 
-Every component is intentionally single-purpose and under ~200 lines so the
-codebase stays easy to navigate and extend.
+English text and clearly labelled, horizontally aligned tables work best. Complex layouts, handwriting, incomplete scans, negation, ambiguous dates and unfamiliar terms can be misread. A model observation can be wrong. Check highlighted amounts, actual measurements, materials and hidden damage with a qualified reviewer. There is no accuracy benchmark against adjudicated Indian claims. This tool cannot approve claims, determine coverage, establish fraud or set a settlement.
 
-## Swapping in the real backend
-
-Nothing outside `src/services/mockTriageService.ts` and
-`src/hooks/useClaimProcessing.ts` knows the pipeline is mocked. To connect a
-real API:
-
-1. Implement a `runTriagePipeline(options): Promise<TriageReport>` with the
-   same signature in a new file, e.g. `services/apiTriageService.ts`, calling
-   your real `POST /claims` + polling/streaming endpoint and mapping
-   responses onto the `TriageReport` shape in `types/claim.ts`.
-2. Swap the import in `useClaimProcessing.ts`.
-3. Everything else — the UI, the citation-jump-to-photo/document behavior,
-   exports, PDF generation — keeps working unchanged, since it only depends
-   on the shared types.
-
-## Known limitations (by design, for a frontend-only demo)
-
-- **PDF citation jump** uses the browser's native PDF viewer with a
-  `#page=N` URL fragment. It jumps to a page, not a highlighted region — a
-  real backend would return exact bounding boxes from the Document QA /
-  Table QA tools to drive true in-document highlighting.
-- **Photo bounding boxes** in the mock scenario are fixed coordinates for
-  demo purposes; a real object-detection model would return per-image boxes.
-- **State is in-memory only** (React context, no persistence). Refreshing
-  the page clears claim history — add a backend or `localStorage`-backed
-  persistence layer if you need it to survive reloads.
-
-## Tech stack
-
-React 18 · TypeScript · Vite · Tailwind CSS (CSS-variable theming) · lucide-react · jsPDF (lazy-loaded)
+The automated tests include actual PDFs and a rasterised scan. Tests substitute controlled observations for the vision model so they can run offline without a model download. For an end-to-end check, run the sample with the model installed and verify that the observation describes the broken window. Remove the photos and rerun to confirm that no visual evidence is asserted. If vision fails, rerun setup, check port 11439 and retry. If a scan fails, verify that `tesseract --list-langs` includes `eng`.
